@@ -13,10 +13,10 @@ criterion = { version = "0.7.0", features = ["html_reports"] }
 [dependencies]
 rng = { git = "https://github.com/Liam19/Rng.git" }
 
-glam = { version = "0.30.8", optional = true, features = ["serde"] }
-bevy = { version = "0.18.1", default-features = false, optional = true }
+glam = { version = "0.30.10", optional = true, features = ["serde"] }
+bevy = { version = "0.20.1", default-features = false, optional = true }
 
-hashbrown = "0.16.0"
+hashbrown = "0.16.1"
 itertools = "0.14.0"
 priority-queue = "2.7.0"
 
