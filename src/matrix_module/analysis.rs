@@ -209,7 +209,7 @@ impl<T> Matrix<T> {
                     return None;
                 }
 
-                if pos.distance_euclidian(sample_pos) > radius {
+                if pos.distance_euclidean(sample_pos) > radius {
                     return None;
                 }
 

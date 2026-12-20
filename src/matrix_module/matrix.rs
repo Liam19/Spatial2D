@@ -168,4 +168,33 @@ impl<T> Matrix<T> {
 
         MatrixPosMutIterator::new(self.inner_mut(), width)
     }
+
+    /// Iterates over each row as a slice, top to bottom
+    #[inline]
+    pub fn rows(&self) -> std::slice::ChunksExact<'_, T> {
+        // `chunks_exact` panics on a chunk size of 0. A zero-width matrix has no
+        // elements, so `.max(1)` just makes the iterator empty instead of panicking
+        self.elements.chunks_exact((self.size.x as usize).max(1))
+    }
+
+    #[inline]
+    pub fn rows_mut(&mut self) -> std::slice::ChunksExactMut<'_, T> {
+        self.elements
+            .chunks_exact_mut((self.size.x as usize).max(1))
+    }
+
+    /// A single row as a slice
+    #[inline]
+    pub fn row(&self, y: u32) -> &[T] {
+        debug_assert!(
+            y < self.size.y,
+            "Row {y} is out of bounds for matrix of size {}",
+            self.size
+        );
+
+        let width = self.size.x as usize;
+        let start = y as usize * width;
+
+        &self.elements[start..start + width]
+    }
 }

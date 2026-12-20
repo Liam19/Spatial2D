@@ -1,6 +1,7 @@
 // mod direction;
 mod dir;
-mod matrix_module;
+// mod matrix_module;
+pub mod grid_m;
 mod rect;
 mod rect_scalar;
 // mod rectangle;
@@ -8,7 +9,8 @@ mod vec2_traits;
 
 // pub use direction::*;
 pub use dir::*;
-pub use matrix_module::*;
+// pub use matrix_module::*;
+pub use grid_m::*;
 pub use rect::*;
 pub use rect_scalar::*;
 // pub use rectangle::*;

@@ -230,7 +230,7 @@ impl Neighbours for IVec2 {
                     return false;
                 }
 
-                if self.distance_euclidian(*pos) > radius {
+                if self.distance_euclidean(*pos) > radius {
                     return false;
                 }
 
@@ -338,7 +338,7 @@ impl Neighbours for UVec2 {
                     return false;
                 }
 
-                if self.distance_euclidian(*pos) > radius {
+                if self.distance_euclidean(*pos) > radius {
                     return false;
                 }
 
@@ -609,7 +609,7 @@ pub trait Distance {
     /// 1.0 pos 1.0
     ///
     /// 1.4 1.0 1.4
-    fn distance_euclidian(&self, other: Self::V) -> f32;
+    fn distance_euclidean(&self, other: Self::V) -> f32;
 
     /// Distance with only cardinal movements allowed
     ///
@@ -636,7 +636,7 @@ impl Distance for IVec2 {
     type V = IVec2;
 
     #[inline(always)]
-    fn distance_euclidian(&self, other: IVec2) -> f32 {
+    fn distance_euclidean(&self, other: IVec2) -> f32 {
         // Compute difference as f32 and use hypot (fast and stable)
         let dx = (self.x - other.x) as f32;
         let dy = (self.y - other.y) as f32;
@@ -677,7 +677,7 @@ impl Distance for UVec2 {
     type V = UVec2;
 
     #[inline(always)]
-    fn distance_euclidian(&self, other: UVec2) -> f32 {
+    fn distance_euclidean(&self, other: UVec2) -> f32 {
         // Convert to f32 and use hypot
         let dx = (self.x as f32) - (other.x as f32);
         let dy = (self.y as f32) - (other.y as f32);

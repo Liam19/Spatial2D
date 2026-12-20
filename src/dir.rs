@@ -57,7 +57,7 @@ impl fmt::Display for Dir {
 impl Dir {
     pub const ALL: [Self; 8] = [N, NE, E, SE, S, SW, W, NW];
 
-    pub const ALL_CARDINAL: [Self; 4] = [N, E, S, W];
+    pub const ALL_ORTH: [Self; 4] = [N, E, S, W];
 
     pub const ALL_DIAG: [Self; 4] = [NE, SE, SW, NW];
 
@@ -72,7 +72,7 @@ impl Dir {
         IVec2::new(-1, -1), // NW = 7
     ];
 
-    pub const ALL_VECTORS_CARDINAL: [IVec2; 4] = [
+    pub const ALL_VECTORS_ORTH: [IVec2; 4] = [
         IVec2::new(0, -1), // N
         IVec2::new(1, 0),  // E
         IVec2::new(0, 1),  // S
@@ -251,7 +251,7 @@ use Orientation::*;
 impl Orientation {
     pub const ALL: [Self; 4] = [Vertical, Horizontal, DiagNE, DiagNW];
 
-    pub const ALL_CARDINAL: [Self; 2] = [Vertical, Horizontal];
+    pub const ALL_ORTH: [Self; 2] = [Vertical, Horizontal];
 
     pub const ALL_DIAG: [Self; 2] = [DiagNE, DiagNW];
 
