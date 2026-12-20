@@ -100,8 +100,11 @@ pub trait GridAlgorithm: Grid2D {
         hit: impl Fn(&Self::Item, UVec2) -> bool,
     ) -> Option<UVec2>;
 
-    fn disk(&self, centre: UVec2, radius: f32) -> impl Iterator<Item = UVec2>; // clipped to bounds
+    fn disk(&self, centre: UVec2, radius: f32) -> impl Iterator<Item = UVec2>;
 
+    fn disk_wrapping(&self, centre: UVec2, radius: f32) -> impl Iterator<Item = UVec2>; // clipped to bounds
+
+    /// ?
     fn fov(
         &self,
         origin: UVec2,
@@ -111,12 +114,13 @@ pub trait GridAlgorithm: Grid2D {
 
     // --- Search / counting ---
 
+    /// Row-major order
     fn find_first(&self, pred: impl Fn(&Self::Item, UVec2) -> bool)
     -> Option<(UVec2, &Self::Item)>;
 
-    fn histogram(&self) -> HashMap<Self::Item, usize>
-    where
-        Self::Item: Hash + Eq + Clone;
+    // fn histogram(&self) -> HashMap<Self::Item, usize>
+    // where
+    //     Self::Item: Hash + Eq + Clone;
 
     // --- Producing new grids ---
 
@@ -144,10 +148,10 @@ pub trait GridAlgorithm: Grid2D {
         f: impl Fn(&Self::Item, UVec2, &mut dyn Iterator<Item = &Self::Item>) -> R,
     ) -> Grid<R>; // CA step, blur, etc.
 
-    /// ?
-    fn convolve(&self, kernel: &Grid<f32>, edge: EdgeMode) -> Grid<f32>
-    where
-        Self::Item: Copy + Into<f32>;
+    // /// ?
+    // fn convolve(&self, kernel: &Grid<f32>, edge: EdgeMode) -> Grid<f32>
+    // where
+    //     Self::Item: Copy + Into<f32>;
 
     /// ?
     fn dilate(&self, conn: Connectivity) -> Grid<bool>
@@ -198,9 +202,4 @@ pub struct PathOptions {
     pub diagonal_cost: f32, // default SQRT_2
     pub forbid_corner_cutting: bool,
     pub max_expansions: Option<u32>,
-}
-
-pub struct Path {
-    pub cells: Vec<UVec2>,
-    pub cost: f32,
 }

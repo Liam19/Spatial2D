@@ -1,5 +1,6 @@
 mod dir;
 pub mod grid_m;
+mod line;
 mod path;
 mod rect;
 mod rect_scalar;
@@ -7,6 +8,7 @@ mod vec2_traits;
 
 pub use dir::*;
 pub use grid_m::*;
+pub use line::*;
 pub use path::*;
 pub use rect::*;
 pub use rect_scalar::*;

@@ -25,18 +25,15 @@ priority-queue = "2.7.0"
 name = "grid2d_benchmarks"
 harness = false
 
-[[bench]]
-name = "matrix_benchmarks"
-harness = false
 
-[workspace.lints.rust]
+[lints.rust]
 unused_variables = "allow"
 unused_imports = "allow"
 unused_mut = "allow"
 dead_code = "allow"
 missing_docs = "allow"
 
-[workspace.lints.clippy]
+[lints.clippy]
 wrong_self_convention = "allow"
 
 cloned_instead_of_copied = "warn"
