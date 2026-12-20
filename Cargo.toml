@@ -20,6 +20,36 @@ hashbrown = "0.16.1"
 itertools = "0.14.0"
 priority-queue = "2.7.0"
 
+# TODO - create "libraries" workspace
 [[bench]]
-name = "grid_benchmarks"
+name = "grid2d_benchmarks"
 harness = false
+
+[[bench]]
+name = "matrix_benchmarks"
+harness = false
+
+[workspace.lints.rust]
+unused_variables = "allow"
+unused_imports = "allow"
+unused_mut = "allow"
+dead_code = "allow"
+missing_docs = "allow"
+
+[workspace.lints.clippy]
+wrong_self_convention = "allow"
+
+cloned_instead_of_copied = "warn"
+match_same_arms = "warn"
+return_self_not_must_use = "warn"
+trivially_copy_pass_by_ref = "warn"
+assigning_clones = "warn"
+branches_sharing_code = "warn"
+clear_with_drain = "warn"
+comparison_chain = "warn"
+flat_map_option = "warn"
+implicit_clone = "warn"
+manual_assert = "warn"
+manual_assert_eq = "warn"
+manual_bit_width = "warn"
+manual_is_power_of_two = "warn"

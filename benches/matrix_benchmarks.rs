@@ -1,387 +1,943 @@
-//! Benchmarks for Matrix type(s)
+//! Criterion benchmarks for the OLD `Matrix<u32>` type, laid out 1-1 with the `Grid2D` benchmarks.
+//!
+//! Group names and benchmark ids match the Grid2D file (`Grid2D/<method>/<type>/<size>`), so
+//! `Grid2D/get/Matrix/32x32` lines up with `Grid2D/get/Grid/32x32`.
+//!
+//! `Matrix` does not implement `Grid2D`, so every body calls Matrix's own inherent methods.
+//!
+//! Renamed on Matrix:
+//!   neighbours_orth          -> neighbours_no_diag
+//!   neighbours_orth_wrapping -> neighbours_no_diag_wrapping
+//!   neighbours_diag          -> neighbours_diag_only
+//!   neighbours_diag_wrapping -> neighbours_diag_only_wrapping
+//!   as_slice                 -> flat_vec
+//!   set(value, pos)          -> set(pos, value)
+//!
+//! EMULATED (no Matrix equivalent, so the body is what you'd write by hand with the old API):
+//!   try_get, col, cols, offset, offset_positions, offset_positions_wrapping,
+//!   try_get_mut, row_mut, col_mut
+//!
+//! SKIPPED: as_slice_mut (Matrix has no public mutable slice accessor)
+//!
+//!   cargo bench --bench matrix_grid2d_benchmarks
+//!   cargo bench --bench matrix_grid2d_benchmarks -- "Grid2D/get/"
 
-#![allow(missing_docs, reason = "self-explanitory")]
+#![allow(missing_docs, reason = "benchmarks")]
+
+use std::hint::black_box;
+use std::time::Duration;
+
+use criterion::measurement::WallTime;
+use criterion::{
+    BenchmarkGroup, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main,
+};
 
 use spatial2d::*;
 
-use criterion::{Criterion, criterion_group, criterion_main};
-use std::hint::black_box;
+type Group<'a> = BenchmarkGroup<'a, WallTime>;
 
-fn create_large_matrix() -> Matrix<u32> {
-    let size = UVec2::splat(2048);
-    Matrix::splat(size, 42)
+const SMALL: usize = 32;
+const MED: usize = 128;
+const LARGE: usize = 1024;
+
+/// Number of random positions used by the per-cell benchmarks.
+const POINTS: usize = 1024;
+
+// ---------------------------------------------------------------------------
+// Fixtures (identical values to the Grid2D file)
+// ---------------------------------------------------------------------------
+
+/// Cheap deterministic scramble. Values are in 0..1000.
+#[inline(always)]
+fn cell_value(x: u32, y: u32) -> u32 {
+    (x.wrapping_mul(73_856_093) ^ y.wrapping_mul(19_349_663)).wrapping_mul(2_654_435_761) % 1000
 }
 
-fn create_small_matrix() -> Matrix<u32> {
-    let size = UVec2::new(64, 64);
-    Matrix::splat(size, 42)
+fn matrix(side: usize) -> Matrix<u32> {
+    let size = UVec2::splat(side as u32);
+
+    // Matrix has no `from_fn`. positions() is row-major, which matches the flat layout.
+    let elements = size
+        .positions()
+        .into_iter()
+        .map(|p| cell_value(p.x, p.y))
+        .collect();
+
+    Matrix::from_elements(elements, size)
 }
 
-fn bench_creation(c: &mut Criterion) {
-    let mut group = c.benchmark_group("Matrix Creation");
+fn dims(side: usize) -> String {
+    format!("{side}x{side}")
+}
 
-    group.bench_function("new 64x64", |b| {
-        b.iter(|| Matrix::<u32>::new(black_box(UVec2::splat(64))))
-    });
+/// Deterministic xorshift32 positions, all in bounds.
+fn random_positions(size: UVec2, count: usize) -> Vec<UVec2> {
+    let mut state = 0x9E37_79B9_u32;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
+    };
 
-    group.bench_function("new 2048x2048", |b| {
-        b.iter(|| Matrix::<u32>::new(black_box(UVec2::splat(2048))))
-    });
+    (0..count)
+        .map(|_| UVec2::new(next() % size.x, next() % size.y))
+        .collect()
+}
 
-    group.bench_function("splat 64x64", |b| {
-        b.iter(|| Matrix::splat(black_box(UVec2::splat(64)), black_box(42)))
-    });
+/// Generates random positions and sets the group's throughput to one element per position.
+fn points(group: &mut Group<'_>, size: UVec2) -> Vec<UVec2> {
+    let positions = random_positions(size, POINTS);
+    group.throughput(Throughput::Elements(positions.len() as u64));
+    positions
+}
 
-    group.bench_function("splat 2048x2048", |b| {
-        b.iter(|| Matrix::splat(black_box(UVec2::splat(2048)), black_box(42)))
+/// Sets the group's throughput to one element per grid cell.
+fn whole_grid(group: &mut Group<'_>, grid: &Matrix<u32>) {
+    group.throughput(Throughput::Elements(grid.element_count() as u64));
+}
+
+/// Calls `f` on every position and folds the results into a checksum.
+#[inline(always)]
+fn over(positions: &[UVec2], mut f: impl FnMut(UVec2) -> u32) -> u32 {
+    positions
+        .iter()
+        .fold(0u32, |acc, &p| acc.wrapping_add(f(p)))
+}
+
+/// Folds positions into a checksum. Takes `IntoIterator` because Matrix returns `Vec`s.
+#[inline(always)]
+fn sum_positions(iter: impl IntoIterator<Item = UVec2>) -> u32 {
+    iter.into_iter()
+        .fold(0u32, |acc, p| acc.wrapping_add(p.x ^ p.y))
+}
+
+#[inline(always)]
+fn mix(acc: u32, v: u32, pos: UVec2) -> u32 {
+    acc.wrapping_add(v ^ pos.x ^ pos.y)
+}
+
+/// EMULATED: Matrix has no `offset`. Same logic as the `Grid2D::offset` default.
+#[inline(always)]
+fn offset(grid: &Matrix<u32>, pos: UVec2, delta: IVec2) -> Option<UVec2> {
+    let p = UVec2::new(
+        pos.x.checked_add_signed(delta.x)?,
+        pos.y.checked_add_signed(delta.y)?,
+    );
+
+    grid.is_in_bounds(p).then_some(p)
+}
+
+/// EMULATED: same logic as the `Grid2D::offset_positions` default.
+fn offset_positions<'a>(
+    grid: &'a Matrix<u32>,
+    pos: UVec2,
+    offsets: &'a [IVec2],
+) -> impl Iterator<Item = UVec2> + 'a {
+    offsets.iter().filter_map(move |&o| offset(grid, pos, o))
+}
+
+/// EMULATED: same logic as the `Grid2D::offset_positions_wrapping` default.
+fn offset_positions_wrapping<'a>(
+    grid: &Matrix<u32>,
+    pos: UVec2,
+    offsets: &'a [IVec2],
+) -> impl Iterator<Item = UVec2> + 'a {
+    let size = grid.size().as_ivec2();
+    let pos = pos.as_ivec2();
+
+    offsets
+        .iter()
+        .map(move |&o| (pos + o).rem_euclid(size).as_uvec2())
+}
+
+/// Runs `$body` once for every (type, size) combination.
+///
+/// Same macro name and shape as the Grid2D file. Only Matrix exists here, at both sizes.
+macro_rules! for_each_grid {
+    (|$name:ident, $dims:ident, $grid:ident| $body:block) => {{
+        {
+            let $name = "Matrix";
+            let $dims = dims(SMALL);
+            #[allow(unused_mut)]
+            let mut $grid = matrix(SMALL);
+            $body
+        }
+        {
+            let $name = "Matrix";
+            let $dims = dims(MED);
+            #[allow(unused_mut)]
+            let mut $grid = matrix(MED);
+            $body
+        }
+        {
+            let $name = "Matrix";
+            let $dims = dims(LARGE);
+            #[allow(unused_mut)]
+            let mut $grid = matrix(LARGE);
+            $body
+        }
+    }};
+}
+
+// ===========================================================================
+// Grid2D: required methods
+// ===========================================================================
+
+fn bench_size(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/size");
+
+    for_each_grid!(|name, dims, grid| {
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).size())
+        });
     });
 
     group.finish();
 }
 
-fn bench_access(c: &mut Criterion) {
-    let matrix = create_large_matrix();
-    let pos = UVec2::new(50, 50);
+fn bench_as_slice(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/as_slice");
 
-    c.bench_function("get", |b| b.iter(|| black_box(matrix.get(black_box(pos)))));
-
-    let mut matrix = create_large_matrix();
-    c.bench_function("get_mut", |b| {
-        b.iter(|| {
-            let val = black_box(matrix.get_mut(black_box(pos)));
-            *val = black_box(24);
-        })
+    for_each_grid!(|name, dims, grid| {
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).flat_vec())
+        });
     });
 
-    c.bench_function("set", |b| {
-        b.iter(|| matrix.set(black_box(pos), black_box(24)))
-    });
+    group.finish();
 }
 
-fn bench_position_conversion(c: &mut Criterion) {
-    let matrix = create_large_matrix();
-    let pos = UVec2::new(50, 50);
-    let idx = matrix.pos_to_idx(pos);
+// ===========================================================================
+// Grid2D: indexing and bounds
+// ===========================================================================
 
-    c.bench_function("pos_to_idx", |b| {
-        b.iter(|| black_box(matrix.pos_to_idx(black_box(pos))))
+fn bench_element_count(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/element_count");
+
+    for_each_grid!(|name, dims, grid| {
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).element_count())
+        });
     });
 
-    c.bench_function("idx_to_pos", |b| {
-        b.iter(|| black_box(matrix.idx_to_pos(black_box(idx))))
-    });
+    group.finish();
 }
 
-fn bench_iteration(c: &mut Criterion) {
-    let matrix = create_large_matrix();
-    let mut matrix_mut = create_large_matrix();
+fn bench_is_in_bounds(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/is_in_bounds");
 
-    let mut group = c.benchmark_group("Iteration");
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
 
-    group.bench_function("iter", |b| {
-        b.iter(|| {
-            for item in matrix.iter() {
-                black_box(item);
-            }
-        })
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| g.is_in_bounds(p) as u32)
+            })
+        });
     });
 
-    group.bench_function("iter_mut", |b| {
-        b.iter(|| {
-            for item in matrix_mut.iter_mut() {
-                *item = black_box(24);
-            }
-        })
+    group.finish();
+}
+
+fn bench_pos_to_idx(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/pos_to_idx");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| g.pos_to_idx(p))
+            })
+        });
     });
 
-    group.bench_function("iter_with_pos", |b| {
-        b.iter(|| {
-            for (val, pos) in matrix.iter_with_pos() {
-                black_box((val, pos));
-            }
-        })
+    group.finish();
+}
+
+fn bench_idx_to_pos(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/idx_to_pos");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+        // Matrix indices are u32, Grid2D's are usize
+        let indices: Vec<u32> = positions.iter().map(|&p| grid.pos_to_idx(p)).collect();
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                indices.iter().fold(0u32, |acc, &i| {
+                    let p = g.idx_to_pos(i);
+                    acc.wrapping_add(p.x ^ p.y)
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `try_get`.
+fn bench_try_get(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/try_get");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    g.is_in_bounds(p).then(|| *g.get(p)).unwrap_or(0)
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_get(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/get");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| *g.get(p))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+// ===========================================================================
+// Grid2D: iteration, rows and columns
+// ===========================================================================
+
+fn bench_iter(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/iter");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                black_box(&grid)
+                    .iter()
+                    .fold(0u32, |acc, &v| acc.wrapping_add(v))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_iter_with_pos(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/iter_with_pos");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                black_box(&grid)
+                    .iter_with_pos()
+                    .fold(0u32, |acc, (&v, pos)| mix(acc, v, pos))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_row(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/row");
+
+    for_each_grid!(|name, dims, grid| {
+        group.throughput(Throughput::Elements(grid.size().x as u64));
+        let y = grid.size().y / 2;
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                black_box(&grid)
+                    .row(black_box(y))
+                    .iter()
+                    .fold(0u32, |acc, &v| acc.wrapping_add(v))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_rows(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/rows");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                black_box(&grid).rows().fold(0u32, |acc, row| {
+                    row.iter().fold(acc, |a, &v| a.wrapping_add(v))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `col`. Walks the column with `get`.
+fn bench_col(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/col");
+
+    for_each_grid!(|name, dims, grid| {
+        group.throughput(Throughput::Elements(grid.size().y as u64));
+        let x = grid.size().x / 2;
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                let x = black_box(x);
+
+                (0..g.size().y).fold(0u32, |acc, y| acc.wrapping_add(*g.get(UVec2::new(x, y))))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `cols`. Walks every column with `get`.
+fn bench_cols(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/cols");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                let size = g.size();
+
+                (0..size.x).fold(0u32, |acc, x| {
+                    (0..size.y).fold(acc, |a, y| a.wrapping_add(*g.get(UVec2::new(x, y))))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+// ===========================================================================
+// Grid2D: offsets and neighbours (one call per random position)
+// ===========================================================================
+
+/// EMULATED: Matrix has no `offset`.
+fn bench_offset(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/offset");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                positions.iter().enumerate().fold(0u32, |acc, (i, &p)| {
+                    let delta = Dir::ALL_VECTORS[i & 7];
+                    acc.wrapping_add(offset(g, p, delta).map_or(0, |q| q.x ^ q.y))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `offset_positions`.
+fn bench_offset_positions(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/offset_positions");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    sum_positions(offset_positions(g, p, &Dir::ALL_VECTORS))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `offset_positions_wrapping`.
+fn bench_offset_positions_wrapping(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/offset_positions_wrapping");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    sum_positions(offset_positions_wrapping(g, p, &Dir::ALL_VECTORS))
+                })
+            })
+        });
     });
 
     group.finish();
 }
 
 fn bench_neighbours(c: &mut Criterion) {
-    let matrix = create_large_matrix();
-    let center_pos = UVec2::splat(1024);
-    let edge_pos = UVec2::splat(2048 - 1);
+    let mut group = c.benchmark_group("Grid2D/neighbours");
 
-    let mut group = c.benchmark_group("Neighbours");
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
 
-    group.bench_function("neighbours center", |b| {
-        b.iter(|| black_box(matrix.neighbours_no_diag(black_box(center_pos))))
-    });
-
-    group.bench_function("neighbours edge", |b| {
-        b.iter(|| black_box(matrix.neighbours_no_diag(black_box(edge_pos))))
-    });
-
-    group.bench_function("neighbours_with_diag center", |b| {
-        b.iter(|| black_box(matrix.neighbours(black_box(center_pos))))
-    });
-
-    group.bench_function("neighbours_with_diag edge", |b| {
-        b.iter(|| black_box(matrix.neighbours(black_box(edge_pos))))
-    });
-
-    group.bench_function("neighbours_radius 1", |b| {
-        b.iter(|| black_box(matrix.neighbours_radius(black_box(center_pos), black_box(1.0))))
-    });
-
-    group.bench_function("neighbours_radius 2", |b| {
-        b.iter(|| black_box(matrix.neighbours_radius(black_box(center_pos), black_box(2.0))))
-    });
-
-    group.bench_function("neighbours_radius 3", |b| {
-        b.iter(|| black_box(matrix.neighbours_radius(black_box(center_pos), black_box(2.0))))
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| sum_positions(g.neighbours(p)))
+            })
+        });
     });
 
     group.finish();
 }
 
-fn bench_analysis(c: &mut Criterion) {
-    let matrix = create_large_matrix();
+fn bench_neighbours_wrapping(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/neighbours_wrapping");
 
-    c.bench_function("max_value", |b| b.iter(|| black_box(matrix.max_value())));
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
 
-    c.bench_function("min_value", |b| b.iter(|| black_box(matrix.min_value())));
-
-    c.bench_function("mean_value", |b| b.iter(|| black_box(matrix.mean_value())));
-}
-
-fn bench_extraction(c: &mut Criterion) {
-    let matrix = create_large_matrix();
-
-    let mut group = c.benchmark_group("Extraction");
-
-    // Simple filter that matches about half the elements
-    group.bench_function("extract_values (50% match)", |b| {
-        b.iter(|| {
-            let filter_fn = |x: &u32| *x % 2 == 0;
-            for item in matrix.extract_values(filter_fn) {
-                black_box(item);
-            }
-        })
-    });
-
-    // Filter that matches few elements
-    group.bench_function("extract_values (10% match)", |b| {
-        b.iter(|| {
-            let filter_fn = |x: &u32| *x % 10 == 0;
-            for item in matrix.extract_values(filter_fn) {
-                black_box(item);
-            }
-        })
-    });
-
-    // Filter that matches most elements
-    group.bench_function("extract_values (90% match)", |b| {
-        b.iter(|| {
-            let filter_fn = |x: &u32| *x % 10 != 0;
-            for item in matrix.extract_values(filter_fn) {
-                black_box(item);
-            }
-        })
-    });
-
-    // Position-based filters
-    group.bench_function("extract_values_and_positions (x coord)", |b| {
-        b.iter(|| {
-            let filter_fn = |v: &u32, pos: UVec2| pos.x % 2 == 0;
-            for item in matrix.extract_values_and_positions(filter_fn) {
-                black_box(item);
-            }
-        })
-    });
-
-    group.bench_function("extract_positions (x coord)", |b| {
-        b.iter(|| {
-            let filter_fn = |v: &u32, pos: UVec2| pos.x % 2 == 0;
-            for item in matrix.extract_positions(filter_fn) {
-                black_box(item);
-            }
-        })
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| sum_positions(g.neighbours_wrapping(p)))
+            })
+        });
     });
 
     group.finish();
 }
 
-// - - - - - - - - - - - - - - - -
-// - - - - - - - - - - - - - - - -
-// - - - - - - - - - - - - - - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// # # # # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - # # # # - - # # # # - - -
-// - - - - - - - - - - - - - - - -
-// - - - - - - - - - - - - - - - -
-// - - - - - - - - - - - - - - - -
-fn create_test_matrix(size: u32) -> Matrix<f32> {
-    let mut matrix = Matrix::splat(UVec2::splat(size), 1.0);
-    let half_size = size / 2;
-    let gap = size / 8;
-    let x_range_1 = (gap + 1)..(half_size - (gap - 1));
-    let x_range_2 = (half_size + (gap - 1))..(size - (gap + 1));
-    let y_range = (gap + 1)..(size - (gap + 1));
+/// Matrix name: `neighbours_no_diag`
+fn bench_neighbours_orth(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/neighbours_orth");
 
-    for (v, pos) in matrix.iter_with_pos_mut() {
-        if (x_range_1.contains(&pos.x) || x_range_2.contains(&pos.x)) && y_range.contains(&pos.y) {
-            *v = 0.0;
-        }
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| sum_positions(g.neighbours_no_diag(p)))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// Matrix name: `neighbours_no_diag_wrapping`
+fn bench_neighbours_orth_wrapping(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/neighbours_orth_wrapping");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    sum_positions(g.neighbours_no_diag_wrapping(p))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// Matrix name: `neighbours_diag_only`
+fn bench_neighbours_diag(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/neighbours_diag");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| sum_positions(g.neighbours_diag_only(p)))
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// Matrix name: `neighbours_diag_only_wrapping`
+fn bench_neighbours_diag_wrapping(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/neighbours_diag_wrapping");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    sum_positions(g.neighbours_diag_only_wrapping(p))
+                })
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// One group per radius so each radius compares the types directly.
+fn bench_neighbours_radius(c: &mut Criterion) {
+    for radius in [1.0f32, 2.0, 4.0] {
+        let mut group = c.benchmark_group(format!("Grid2D/neighbours_radius/r{radius}"));
+
+        for_each_grid!(|name, dims, grid| {
+            let positions = points(&mut group, grid.size());
+
+            group.bench_function(BenchmarkId::new(name, &dims), |b| {
+                b.iter(|| {
+                    let g = black_box(&grid);
+                    over(&positions, |p| {
+                        sum_positions(g.neighbours_radius(p, black_box(radius)))
+                    })
+                })
+            });
+        });
+
+        group.finish();
     }
-
-    // Block left column
-    for x in 0..(gap + 1) {
-        matrix.set(UVec2::new(x, half_size), 0.0);
-    }
-
-    matrix
 }
 
-fn bench_a_star(c: &mut Criterion) {
-    // Small grid benchmark
-    let small_matrix = create_test_matrix(16);
-    let small_start = UVec2::new(2, 2);
-    let small_target = UVec2::new(13, 14);
+fn bench_valid_dirs(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/valid_dirs");
 
-    // Medium grid benchmark
-    let medium_matrix = create_test_matrix(100);
-    let medium_start = UVec2::new(5, 5);
-    let medium_target = UVec2::new(92, 95);
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
 
-    // Large grid benchmark
-    let large_matrix = create_test_matrix(1000);
-    let large_start = UVec2::new(50, 50);
-    let large_target = UVec2::new(920, 950);
-
-    // Simple move speed function
-    let move_speed_fn = |_current: UVec2, _neighbor: UVec2, value: &f32| *value;
-
-    let mut group = c.benchmark_group("A* Pathfinding");
-
-    // Benchmark small grid
-    group.bench_function("small_grid_no_diagonals", |b| {
-        b.iter(|| {
-            black_box(small_matrix.a_star_search(
-                small_start,
-                small_target,
-                move_speed_fn,
-                0.1,
-                None,
-                None,
-            ))
-        })
-    });
-
-    group.bench_function("small_grid_with_diagonals", |b| {
-        b.iter(|| {
-            black_box(small_matrix.a_star_search(
-                small_start,
-                small_target,
-                move_speed_fn,
-                0.1,
-                None,
-                Some(1.0),
-            ))
-        })
-    });
-
-    // Benchmark medium grid
-    group.bench_function("medium_grid_no_diagonals", |b| {
-        b.iter(|| {
-            black_box(medium_matrix.a_star_search(
-                medium_start,
-                medium_target,
-                move_speed_fn,
-                0.1,
-                None,
-                None,
-            ))
-        })
-    });
-
-    group.bench_function("medium_grid_with_diagonals", |b| {
-        b.iter(|| {
-            black_box(medium_matrix.a_star_search(
-                medium_start,
-                medium_target,
-                move_speed_fn,
-                0.1,
-                None,
-                Some(1.0),
-            ))
-        })
-    });
-
-    // Benchmark large grid with search depth limit
-    group.bench_function("large_grid_no_diagonals", |b| {
-        b.iter(|| {
-            black_box(large_matrix.a_star_search(
-                large_start,
-                large_target,
-                move_speed_fn,
-                0.1,
-                Some(10_000_000),
-                None,
-            ))
-        })
-    });
-
-    group.bench_function("large_grid_with_diagonals", |b| {
-        b.iter(|| {
-            black_box(large_matrix.a_star_search(
-                large_start,
-                large_target,
-                move_speed_fn,
-                0.1,
-                Some(10_000_000),
-                Some(1.0),
-            ))
-        })
-    });
-
-    // Benchmark with different move costs
-    let complex_move_speed_fn = |current: UVec2, neighbor: UVec2, value: &f32| {
-        let dist = (current.x.abs_diff(neighbor.x) + (current.y.abs_diff(neighbor.y))) as f32;
-        *value / dist
-    };
-
-    group.bench_function("medium_grid_complex_cost", |b| {
-        b.iter(|| {
-            black_box(medium_matrix.a_star_search(
-                medium_start,
-                medium_target,
-                complex_move_speed_fn,
-                0.5,
-                None,
-                Some(1.0),
-            ))
-        })
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&grid);
+                over(&positions, |p| {
+                    g.valid_dirs(p)
+                        .into_iter()
+                        .fold(0u32, |acc, d| acc.wrapping_add(d as u32))
+                })
+            })
+        });
     });
 
     group.finish();
 }
+
+// ===========================================================================
+// Grid2D: aggregates
+// ===========================================================================
+
+fn bench_max_value(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/max_value");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).max_value())
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_min_value(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/min_value");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).min_value())
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_mean_value(c: &mut Criterion) {
+    let mut group = c.benchmark_group("Grid2D/mean_value");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).mean_value())
+        });
+    });
+
+    group.finish();
+}
+
+// ===========================================================================
+// GridMut
+// ===========================================================================
+
+// as_slice_mut: SKIPPED, Matrix has no public mutable slice accessor (`inner_mut` is private)
+
+/// EMULATED: Matrix has no `try_get_mut`.
+fn bench_try_get_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/try_get_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&mut grid);
+                for &p in &positions {
+                    if g.is_in_bounds(p) {
+                        let v = g.get_mut(p);
+                        *v = v.wrapping_add(1);
+                    }
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_get_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/get_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&mut grid);
+                for &p in &positions {
+                    let v = g.get_mut(p);
+                    *v = v.wrapping_add(1);
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// Note the argument order: Matrix is `set(pos, value)`, GridMut is `set(value, pos)`.
+fn bench_set(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/set");
+
+    for_each_grid!(|name, dims, grid| {
+        let positions = points(&mut group, grid.size());
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&mut grid);
+                for &p in &positions {
+                    g.set(p, p.x ^ p.y);
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_set_all(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/set_all");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&mut grid).set_all(black_box(7)))
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_iter_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/iter_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                for v in black_box(&mut grid).iter_mut() {
+                    *v = v.wrapping_add(1);
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_iter_with_pos_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/iter_with_pos_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                for (v, pos) in black_box(&mut grid).iter_with_pos_mut() {
+                    *v = pos.x ^ pos.y;
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `row_mut`. Takes the y-th chunk of `rows_mut`.
+fn bench_row_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/row_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        group.throughput(Throughput::Elements(grid.size().x as u64));
+        let y = grid.size().y / 2;
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                if let Some(row) = black_box(&mut grid).rows_mut().nth(black_box(y) as usize) {
+                    for v in row {
+                        *v = v.wrapping_add(1);
+                    }
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+fn bench_rows_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/rows_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        whole_grid(&mut group, &grid);
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                for (y, row) in black_box(&mut grid).rows_mut().enumerate() {
+                    row.fill(y as u32);
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+/// EMULATED: Matrix has no `col_mut`. Walks the column with `get_mut`.
+fn bench_col_mut(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridMut/col_mut");
+
+    for_each_grid!(|name, dims, grid| {
+        group.throughput(Throughput::Elements(grid.size().y as u64));
+        let x = grid.size().x / 2;
+
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| {
+                let g = black_box(&mut grid);
+                let x = black_box(x);
+
+                for y in 0..g.size().y {
+                    let v = g.get_mut(UVec2::new(x, y));
+                    *v = v.wrapping_add(1);
+                }
+            })
+        });
+    });
+
+    group.finish();
+}
+
+// ===========================================================================
+// Registration (same settings as the Grid2D file)
+// ===========================================================================
 
 criterion_group!(
     name = benches;
-    config = Criterion::default().sample_size(32);
-    targets = bench_a_star
+    config = Criterion::default()
+        .sample_size(30)
+        .warm_up_time(Duration::from_millis(500))
+        .measurement_time(Duration::from_secs(2));
+    targets =
+        // Grid2D: required
+        bench_size,
+        bench_as_slice,
+        // Grid2D: indexing and bounds
+        bench_element_count,
+        bench_is_in_bounds,
+        bench_pos_to_idx,
+        bench_idx_to_pos,
+        bench_try_get,
+        bench_get,
+        // Grid2D: iteration, rows and columns
+        bench_iter,
+        bench_iter_with_pos,
+        bench_row,
+        bench_rows,
+        bench_col,
+        bench_cols,
+        // Grid2D: offsets and neighbours
+        bench_offset,
+        bench_offset_positions,
+        bench_offset_positions_wrapping,
+        bench_neighbours,
+        bench_neighbours_wrapping,
+        bench_neighbours_orth,
+        bench_neighbours_orth_wrapping,
+        bench_neighbours_diag,
+        bench_neighbours_diag_wrapping,
+        bench_neighbours_radius,
+        bench_valid_dirs,
+        // Grid2D: aggregates
+        bench_max_value,
+        bench_min_value,
+        bench_mean_value,
+        // GridMut (as_slice_mut skipped)
+        bench_try_get_mut,
+        bench_get_mut,
+        bench_set,
+        bench_set_all,
+        bench_iter_mut,
+        bench_iter_with_pos_mut,
+        bench_row_mut,
+        bench_rows_mut,
+        bench_col_mut,
 );
-// criterion_group!(
-//     name = benches;
-//     config = Criterion::default().sample_size(32);
-//     targets = bench_creation, bench_access, bench_position_conversion,
-//               bench_iteration, bench_neighbours, bench_analysis,
-//               bench_extraction, bench_a_star
-// );
 criterion_main!(benches);

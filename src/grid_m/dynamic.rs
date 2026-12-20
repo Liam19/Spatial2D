@@ -57,7 +57,7 @@ impl<T> Grid<T> {
     }
 }
 
-impl<T> super::r#trait::Grid2D for Grid<T> {
+impl<T> Grid2D for Grid<T> {
     type Item = T;
 
     fn size(&self) -> UVec2 {
@@ -69,7 +69,7 @@ impl<T> super::r#trait::Grid2D for Grid<T> {
     }
 }
 
-impl<T> super::r#trait::GridMut for Grid<T> {
+impl<T> GridMut for Grid<T> {
     fn as_slice_mut(&mut self) -> &mut [Self::Item] {
         &mut self.elements
     }
