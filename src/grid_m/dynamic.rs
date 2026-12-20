@@ -72,16 +72,18 @@ impl<T> Grid<T> {
         }
     }
 
-    pub fn from_selection<'a>(selection: GridSelection<T>) -> Grid<&'a T> {
-        todo!()
-    }
+    // TODO - change to return a "snapshot" grid
+    // pub fn from_selection<'a>(selection: GridSelection<T>) -> Grid<&'a T> {
+    //     todo!()
+    // }
 
-    pub fn from_selection_owned(selection: GridSelection<T>) -> Grid<T>
-    where
-        T: Clone,
-    {
-        todo!()
-    }
+    // TODO - change to return a "snapshot" grid
+    // pub fn from_selection_owned(selection: GridSelection<T>) -> Grid<T>
+    // where
+    //     T: Clone,
+    // {
+    //     todo!()
+    // }
 }
 
 impl<T> Grid2D for Grid<T> {

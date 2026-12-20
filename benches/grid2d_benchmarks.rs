@@ -94,6 +94,7 @@ type Group<'a> = BenchmarkGroup<'a, WallTime>;
 /// Grid sides. `ArrayGrid` needs these at compile time, so they are `usize` consts.
 const SMALL: usize = 32;
 const MED: usize = 128;
+/// Dynamic Grids only
 const LARGE: usize = 1024;
 
 /// Number of random positions used by the per-cell benchmarks.
