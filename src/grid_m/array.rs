@@ -1,5 +1,7 @@
 use crate::*;
 
+use std::{mem::MaybeUninit, ptr};
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ArrayGrid<T: Copy, const W: usize, const H: usize> {
     elements: [[T; W]; H],
@@ -39,7 +41,7 @@ impl<T: Copy, const W: usize, const H: usize> Grid2D for ArrayGrid<T, W, H> {
         UVec2::new(W as u32, H as u32)
     }
 
-    fn as_slice(&self) -> &[Self::Item] {
+    fn as_slice(&self) -> &[T] {
         self.elements.as_flattened()
     }
 }
@@ -49,3 +51,37 @@ impl<T: Copy, const W: usize, const H: usize> GridMut for ArrayGrid<T, W, H> {
         self.elements.as_flattened_mut()
     }
 }
+
+impl<T: Copy, V: Copy, const W: usize, const H: usize> GridRebind<V> for ArrayGrid<T, W, H> {
+    type Output = ArrayGrid<V, W, H>;
+
+    fn transmute(&self, elements: &[V]) -> Self::Output
+    where
+        V: Clone,
+        Self::Output: Grid2D<Item = V>,
+    {
+        let total = W * H;
+
+        assert_eq!(elements.len(), total);
+
+        // SAFETY: [[V; W]; H] has the same layout as [V; W*H]
+        let mut buf = MaybeUninit::<[[V; W]; H]>::uninit();
+
+        unsafe {
+            ptr::copy_nonoverlapping(elements.as_ptr(), buf.as_mut_ptr().cast::<V>(), total);
+
+            ArrayGrid {
+                elements: buf.assume_init(),
+            }
+        }
+    }
+
+    fn map(&self, f: impl Fn(&Self::Item) -> V) -> Self::Output
+    where
+        Self::Output: Grid2D<Item = V>,
+    {
+        todo!()
+    }
+}
+
+impl<T: GridStr + Copy, const W: usize, const H: usize> GridDebug for ArrayGrid<T, W, H> {}

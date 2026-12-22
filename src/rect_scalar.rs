@@ -1,7 +1,7 @@
 use crate::*;
 
 use std::{
-    fmt::Display,
+    // fmt::Display,
     ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, RangeInclusive, Sub, SubAssign},
 };
 

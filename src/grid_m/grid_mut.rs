@@ -1,6 +1,6 @@
-use std::{iter::StepBy, slice::ChunksExactMut};
-
 use crate::*;
+
+use std::{iter::StepBy, slice::ChunksExactMut};
 
 pub trait GridMut: Grid2D {
     fn as_slice_mut(&mut self) -> &mut [Self::Item];

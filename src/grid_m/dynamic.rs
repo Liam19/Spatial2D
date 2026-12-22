@@ -84,6 +84,26 @@ impl<T> Grid<T> {
     // {
     //     todo!()
     // }
+
+    //     /// Half-open rect; None if empty or not fully inside. Row-wise memcpy for Copy types.
+    //     fn crop(&self, rect: Rect<u32>) -> Option<Self>
+    //     where
+    //         T: Clone,
+    //     {
+    //         let (tl, br, size) = (rect.top_left, rect.bottom_right, self.size());
+    //         if tl.x >= br.x || tl.y >= br.y || br.x > size.x || br.y > size.y {
+    //             return None;
+    //         }
+    //
+    //         let (w, cw) = (size.x as usize, (br.x - tl.x) as usize);
+    //         let mut out = Vec::with_capacity(cw * (br.y - tl.y) as usize);
+    //         for y in tl.y..br.y {
+    //             let start = y as usize * w + tl.x as usize;
+    //             out.extend_from_slice(&self.as_slice()[start..start + cw]);
+    //         }
+    //
+    //         Grid::from_vec(out, br - tl)
+    //     }
 }
 
 impl<T> Grid2D for Grid<T> {
@@ -93,18 +113,44 @@ impl<T> Grid2D for Grid<T> {
         self.size
     }
 
-    fn as_slice(&self) -> &[Self::Item] {
+    fn as_slice(&self) -> &[T] {
         &self.elements
     }
 }
 
 impl<T> GridMut for Grid<T> {
-    fn as_slice_mut(&mut self) -> &mut [Self::Item] {
+    fn as_slice_mut(&mut self) -> &mut [T] {
         &mut self.elements
     }
 }
 
 impl<T: GridStr> GridDebug for Grid<T> {}
+
+impl<T> GridAlgorithm for Grid<T> {}
+
+impl<T, V> GridRebind<V> for Grid<T> {
+    type Output = Grid<V>;
+
+    fn transmute(&self, elements: &[V]) -> Self::Output
+    where
+        V: Clone,
+        Self::Output: Grid2D<Item = V>,
+    {
+        assert_eq!(elements.len(), self.element_count());
+
+        Grid {
+            elements: elements.to_vec(),
+            size: self.size,
+        }
+    }
+
+    fn map(&self, f: impl Fn(&Self::Item) -> V) -> Self::Output
+    where
+        Self::Output: Grid2D<Item = V>,
+    {
+        todo!()
+    }
+}
 
 #[cfg(test)]
 mod tests {

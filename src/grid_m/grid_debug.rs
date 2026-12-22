@@ -4,8 +4,6 @@ pub trait GridDebug: Grid2D
 where
     Self::Item: GridStr,
 {
-    // fn colour_at_pos(&self, pos: UVec2, f: impl Fn(Self::Item, UVec2) -> &'a str) -> &str;
-
     fn str_at_pos(&self, pos: UVec2) -> String {
         self.get(pos).to_grid_str()
     }

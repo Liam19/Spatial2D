@@ -1,8 +1,8 @@
-use std::{iter::StepBy, slice::ChunksExact};
-
 use crate::*;
 
-pub trait Grid2D {
+use std::{iter::StepBy, slice::ChunksExact};
+
+pub trait Grid2D: Sized {
     type Item;
 
     fn size(&self) -> UVec2;
@@ -176,9 +176,21 @@ pub trait Grid2D {
             })
     }
 
-    // fn neighbours_radius_wrapping(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
-    //     //
-    // }
+    fn neighbours_radius_wrapping(&self, pos: UVec2, radius: f32) -> impl Iterator<Item = UVec2> {
+        let size = self.size().as_ivec2();
+        let pos = pos.as_ivec2();
+        let r = IVec2::splat(radius as i32);
+        let r_sq = radius * radius;
+
+        // Clamp the offsets so each axis spans at most one full width/height
+        let lo = -r.min((size - IVec2::ONE) / 2);
+        let hi = r.min(size / 2);
+
+        (lo.y..=hi.y)
+            .flat_map(move |y| (lo.x..=hi.x).map(move |x| IVec2::new(x, y)))
+            .filter(move |&o| o != IVec2::ZERO && o.as_vec2().length_squared() <= r_sq)
+            .map(move |o| (pos + o).rem_euclid(size).as_uvec2())
+    }
 
     fn valid_dirs(&self, pos: UVec2) -> impl Iterator<Item = Dir> {
         Dir::ALL

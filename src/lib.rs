@@ -15,21 +15,26 @@ pub use rect_scalar::*;
 pub use vec2_traits::*;
 
 pub(crate) use rng::*;
+pub(crate) use utils::*;
 
 #[cfg(not(feature = "bevy"))]
-pub use glam::{IVec2, UVec2, Vec2};
+pub use glam::{IVec2, UVec2, Vec2, Vec2Swizzles};
 #[cfg(not(feature = "bevy"))]
 pub use hashbrown::{HashMap, HashSet};
 
+// pub(crate) use core::fmt;
 pub(crate) use itertools::Itertools;
-pub(crate) use std::fmt::Debug;
-pub(crate) use std::hint::unreachable_unchecked;
+pub(crate) use std::{
+    fmt::{Debug, Display},
+    hash::Hash,
+    hint::unreachable_unchecked,
+};
 
 #[cfg(feature = "bevy")]
 pub(crate) use bevy::prelude::Reflect;
 #[cfg(feature = "bevy")]
 pub use bevy::{
-    math::{IVec2, UVec2, Vec2},
+    math::{IVec2, UVec2, Vec2}, // Vec2Swizzles
     platform::collections::{HashMap, HashSet},
 };
 

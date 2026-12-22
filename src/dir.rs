@@ -1,7 +1,7 @@
 use crate::*;
 
 use Dir::*;
-use core::fmt;
+
 use std::cmp::Ordering::{Equal, Greater, Less};
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -38,8 +38,8 @@ impl TryFrom<u8> for Dir {
     }
 }
 
-impl fmt::Display for Dir {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for Dir {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
             N => "N",
             NE => "NE",
@@ -233,8 +233,8 @@ impl From<Dir> for Orientation {
     }
 }
 
-impl fmt::Display for Orientation {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Display for Orientation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
             Orientation::Vertical => "Vertical",
             Orientation::Horizontal => "Horizontal",
