@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use crate::*;
 
 pub trait GridDebug: Grid2D
@@ -32,6 +34,10 @@ where
 
 pub trait GridStr {
     fn to_grid_str(&self) -> String;
+
+    fn from_grid_str(s: &str) -> Option<Self>
+    where
+        Self: Sized;
 }
 
 macro_rules! impl_grid_str_int {
@@ -41,6 +47,14 @@ macro_rules! impl_grid_str_int {
                 #[inline]
                 fn to_grid_str(&self) -> String {
                     self.to_string()
+                }
+
+                #[inline]
+                fn from_grid_str(s: &str) -> Option<Self>
+                where
+                    Self: Sized + FromStr,
+                {
+                    s.parse::<Self>().ok()
                 }
             }
         )*
@@ -54,6 +68,14 @@ macro_rules! impl_grid_str_float {
                 #[inline]
                 fn to_grid_str(&self) -> String {
                     format!("{:.1}", self)
+                }
+
+                #[inline]
+                fn from_grid_str(s: &str) -> Option<Self>
+                where
+                    Self: Sized + FromStr,
+                {
+                    s.parse::<Self>().ok()
                 }
             }
         )*
@@ -73,4 +95,22 @@ impl GridStr for bool {
             false => String::from("."),
         }
     }
+
+    fn from_grid_str(s: &str) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        match s {
+            "#" => Some(true),
+            "." => Some(false),
+            _ => None,
+        }
+    }
+}
+
+#[test]
+fn test_from() {
+    let yeet = "3".parse::<u8>().ok();
+
+    dbg!(yeet);
 }
