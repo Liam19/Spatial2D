@@ -1,5 +1,11 @@
 #![allow(missing_docs, reason = "benchmarks")]
 
+mod grid_construct;
+
+pub use grid_construct::*;
+
+pub use rng::Rng;
+
 pub use std::hint::black_box;
 pub use std::time::Duration;
 
@@ -89,47 +95,47 @@ pub fn mix(acc: u32, v: u32, pos: UVec2) -> u32 {
     acc.wrapping_add(v ^ pos.x ^ pos.y)
 }
 
-/// Runs `$body` once for every (type, size) combination.
-///
-/// Binds `$name` (&str), `$dims` (String) and `$grid` (the grid, declared `mut`).
-/// To compare another implementor, add a block below.
-#[macro_export]
-macro_rules! for_each_grid {
-    (|$name:ident, $dims:ident, $grid:ident| $body:block) => {{
-        {
-            let $name = "Grid";
-            let $dims = dims(SMALL);
-            #[allow(unused_mut)]
-            let mut $grid = dyn_grid(SMALL);
-            $body
-        }
-        {
-            let $name = "ArrayGrid";
-            let $dims = dims(SMALL);
-            #[allow(unused_mut)]
-            let mut $grid = array_grid::<SMALL, SMALL>();
-            $body
-        }
-        {
-            let $name = "Grid";
-            let $dims = dims(MED);
-            #[allow(unused_mut)]
-            let mut $grid = dyn_grid(MED);
-            $body
-        }
-        {
-            let $name = "ArrayGrid";
-            let $dims = dims(MED);
-            #[allow(unused_mut)]
-            let mut $grid = array_grid::<MED, MED>();
-            $body
-        }
-        {
-            let $name = "Grid";
-            let $dims = dims(LARGE);
-            #[allow(unused_mut)]
-            let mut $grid = dyn_grid(LARGE);
-            $body
-        }
-    }};
-}
+// /// Runs `$body` once for every (type, size) combination.
+// ///
+// /// Binds `$name` (&str), `$dims` (String) and `$grid` (the grid, declared `mut`).
+// /// To compare another implementor, add a block below.
+// #[macro_export]
+// macro_rules! for_each_grid {
+//     (|$name:ident, $dims:ident, $grid:ident| $body:block) => {{
+//         {
+//             let $name = "Grid";
+//             let $dims = dims(SMALL);
+//             #[allow(unused_mut)]
+//             let mut $grid = dyn_grid(SMALL);
+//             $body
+//         }
+//         {
+//             let $name = "ArrayGrid";
+//             let $dims = dims(SMALL);
+//             #[allow(unused_mut)]
+//             let mut $grid = array_grid::<SMALL, SMALL>();
+//             $body
+//         }
+//         {
+//             let $name = "Grid";
+//             let $dims = dims(MED);
+//             #[allow(unused_mut)]
+//             let mut $grid = dyn_grid(MED);
+//             $body
+//         }
+//         {
+//             let $name = "ArrayGrid";
+//             let $dims = dims(MED);
+//             #[allow(unused_mut)]
+//             let mut $grid = array_grid::<MED, MED>();
+//             $body
+//         }
+//         {
+//             let $name = "Grid";
+//             let $dims = dims(LARGE);
+//             #[allow(unused_mut)]
+//             let mut $grid = dyn_grid(LARGE);
+//             $body
+//         }
+//     }};
+// }

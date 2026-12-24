@@ -18,7 +18,7 @@ use common::*;
 fn bench_size(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/size");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
             b.iter(|| black_box(&grid).size())
         });
@@ -30,7 +30,7 @@ fn bench_size(c: &mut Criterion) {
 fn bench_as_slice(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/as_slice");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
             b.iter(|| black_box(&grid).as_slice())
         });
@@ -46,7 +46,7 @@ fn bench_as_slice(c: &mut Criterion) {
 fn bench_element_count(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/element_count");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
             b.iter(|| black_box(&grid).element_count())
         });
@@ -58,7 +58,7 @@ fn bench_element_count(c: &mut Criterion) {
 fn bench_is_in_bounds(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/is_in_bounds");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -75,7 +75,7 @@ fn bench_is_in_bounds(c: &mut Criterion) {
 fn bench_pos_to_idx(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/pos_to_idx");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -92,7 +92,7 @@ fn bench_pos_to_idx(c: &mut Criterion) {
 fn bench_idx_to_pos(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/idx_to_pos");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
         let indices: Vec<usize> = positions.iter().map(|&p| grid.pos_to_idx(p)).collect();
 
@@ -113,7 +113,7 @@ fn bench_idx_to_pos(c: &mut Criterion) {
 fn bench_try_get(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/try_get");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -130,7 +130,7 @@ fn bench_try_get(c: &mut Criterion) {
 fn bench_get(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/get");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -151,7 +151,7 @@ fn bench_get(c: &mut Criterion) {
 fn bench_iter(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/iter");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -169,7 +169,7 @@ fn bench_iter(c: &mut Criterion) {
 fn bench_iter_with_pos(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/iter_with_pos");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -187,7 +187,7 @@ fn bench_iter_with_pos(c: &mut Criterion) {
 fn bench_row(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/row");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.throughput(Throughput::Elements(grid.size().x as u64));
         let y = grid.size().y / 2;
 
@@ -207,7 +207,7 @@ fn bench_row(c: &mut Criterion) {
 fn bench_rows(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/rows");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -225,7 +225,7 @@ fn bench_rows(c: &mut Criterion) {
 fn bench_col(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/col");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.throughput(Throughput::Elements(grid.size().y as u64));
         let x = grid.size().x / 2;
 
@@ -244,7 +244,7 @@ fn bench_col(c: &mut Criterion) {
 fn bench_cols(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/cols");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -266,7 +266,7 @@ fn bench_cols(c: &mut Criterion) {
 fn bench_offset(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/offset");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -286,7 +286,7 @@ fn bench_offset(c: &mut Criterion) {
 fn bench_offset_positions(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/offset_positions");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -305,7 +305,7 @@ fn bench_offset_positions(c: &mut Criterion) {
 fn bench_offset_positions_wrapping(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/offset_positions_wrapping");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -324,7 +324,7 @@ fn bench_offset_positions_wrapping(c: &mut Criterion) {
 fn bench_neighbours(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -341,7 +341,7 @@ fn bench_neighbours(c: &mut Criterion) {
 fn bench_neighbours_wrapping(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours_wrapping");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -358,7 +358,7 @@ fn bench_neighbours_wrapping(c: &mut Criterion) {
 fn bench_neighbours_orth(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours_orth");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -375,7 +375,7 @@ fn bench_neighbours_orth(c: &mut Criterion) {
 fn bench_neighbours_orth_wrapping(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours_orth_wrapping");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -392,7 +392,7 @@ fn bench_neighbours_orth_wrapping(c: &mut Criterion) {
 fn bench_neighbours_diag(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours_diag");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -409,7 +409,7 @@ fn bench_neighbours_diag(c: &mut Criterion) {
 fn bench_neighbours_diag_wrapping(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/neighbours_diag_wrapping");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -428,7 +428,7 @@ fn bench_neighbours_radius(c: &mut Criterion) {
     for radius in [1.0f32, 2.0, 4.0] {
         let mut group = c.benchmark_group(format!("Grid2D/neighbours_radius/r{radius}"));
 
-        for_each_grid!(|name, dims, grid| {
+        for_each_grid!(u32, Value(420), |name, dims, grid| {
             let positions = points(&mut group, grid.size());
 
             group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -448,7 +448,7 @@ fn bench_neighbours_radius(c: &mut Criterion) {
 fn bench_valid_dirs(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/valid_dirs");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -472,7 +472,7 @@ fn bench_valid_dirs(c: &mut Criterion) {
 fn bench_max_value(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/max_value");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -486,7 +486,7 @@ fn bench_max_value(c: &mut Criterion) {
 fn bench_min_value(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/min_value");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -500,7 +500,7 @@ fn bench_min_value(c: &mut Criterion) {
 fn bench_mean_value(c: &mut Criterion) {
     let mut group = c.benchmark_group("Grid2D/mean_value");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {

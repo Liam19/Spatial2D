@@ -320,6 +320,33 @@ pub trait GridAlgorithm: Grid2D {
             .map(|(v, p)| (p, v))
     }
 
+    fn count_matches(&self, match_fn: impl Fn(&Self::Item, UVec2) -> bool) -> usize {
+        let mut total = 0;
+
+        for (v, pos) in self.iter_with_pos() {
+            total += (match_fn(v, pos)) as usize;
+        }
+
+        total
+    }
+
+    fn count_matches_f(&self, match_fn: impl Fn(&Self::Item, UVec2) -> bool) -> usize {
+        let w = self.size().x as usize;
+        let mut total = 0usize;
+
+        // max(1): chunks_exact(0) panics, and a zero-width grid has no elements anyway
+        for (y, row) in self.as_slice().chunks_exact(w.max(1)).enumerate() {
+            let y = y as u32;
+            let mut row_count = 0u32; // u32 lanes: twice as many per SIMD register as u64
+            for (x, v) in row.iter().enumerate() {
+                row_count += match_fn(v, UVec2::new(x as u32, y)) as u32;
+            }
+            total += row_count as usize; // a row has at most u32::MAX cells, so no overflow
+        }
+
+        total
+    }
+
     /// Run-length counting: coherent grids hit the hash map once per run instead of once per cell
     fn histogram(&self) -> HashMap<Self::Item, usize>
     where

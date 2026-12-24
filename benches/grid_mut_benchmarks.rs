@@ -5,7 +5,7 @@ use common::*;
 fn bench_as_slice_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/as_slice_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
             // Return a raw pointer: a `&mut` borrowed from the closure can't escape it
             b.iter(|| black_box(&mut grid).as_slice_mut().as_mut_ptr())
@@ -18,7 +18,7 @@ fn bench_as_slice_mut(c: &mut Criterion) {
 fn bench_try_get_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/try_get_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -39,7 +39,7 @@ fn bench_try_get_mut(c: &mut Criterion) {
 fn bench_get_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/get_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -59,7 +59,7 @@ fn bench_get_mut(c: &mut Criterion) {
 fn bench_set(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/set");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         let positions = points(&mut group, grid.size());
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -78,7 +78,7 @@ fn bench_set(c: &mut Criterion) {
 fn bench_set_all(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/set_all");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -92,7 +92,7 @@ fn bench_set_all(c: &mut Criterion) {
 fn bench_iter_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/iter_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -110,7 +110,7 @@ fn bench_iter_mut(c: &mut Criterion) {
 fn bench_iter_with_pos_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/iter_with_pos_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -128,7 +128,7 @@ fn bench_iter_with_pos_mut(c: &mut Criterion) {
 fn bench_row_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/row_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.throughput(Throughput::Elements(grid.size().x as u64));
         let y = grid.size().y / 2;
 
@@ -147,7 +147,7 @@ fn bench_row_mut(c: &mut Criterion) {
 fn bench_rows_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/rows_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         whole_grid(&mut group, &grid);
 
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -165,7 +165,7 @@ fn bench_rows_mut(c: &mut Criterion) {
 fn bench_col_mut(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridMut/col_mut");
 
-    for_each_grid!(|name, dims, grid| {
+    for_each_grid!(u32, Value(420), |name, dims, grid| {
         group.throughput(Throughput::Elements(grid.size().y as u64));
         let x = grid.size().x / 2;
 
