@@ -2,7 +2,7 @@ use crate::*;
 
 use std::{cmp::Reverse, collections::BinaryHeap, f32::consts::SQRT_2};
 
-pub trait GridAlgorithm: Grid2D {
+pub trait GridAlgo: Grid2D {
     // ---------------- Traversal ----------------
 
     /// Lazy BFS yielding (pos, steps). `start` is always yielded and expanded; only passable
@@ -321,16 +321,6 @@ pub trait GridAlgorithm: Grid2D {
     }
 
     fn count_matches(&self, match_fn: impl Fn(&Self::Item, UVec2) -> bool) -> usize {
-        let mut total = 0;
-
-        for (v, pos) in self.iter_with_pos() {
-            total += (match_fn(v, pos)) as usize;
-        }
-
-        total
-    }
-
-    fn count_matches_f(&self, match_fn: impl Fn(&Self::Item, UVec2) -> bool) -> usize {
         let w = self.size().x as usize;
         let mut total = 0usize;
 
@@ -345,6 +335,40 @@ pub trait GridAlgorithm: Grid2D {
         }
 
         total
+    }
+
+    /// All cells satisfying `match_fn`, in row-major order
+    fn extract_matches(
+        &self,
+        match_fn: impl Fn(&Self::Item, UVec2) -> bool,
+    ) -> Vec<(&Self::Item, UVec2)> {
+        // max(1): chunks_exact(0) panics, and a zero-width grid has no elements anyway
+        let w = self.size().x.max(1) as usize;
+        let mut out = Vec::new();
+
+        for (y, row) in self.as_slice().chunks_exact(w).enumerate() {
+            let y = y as u32;
+
+            // one capacity check per row instead of one per match
+            out.reserve(row.len());
+            let spare = out.spare_capacity_mut();
+            let mut found = 0;
+
+            for (x, v) in row.iter().enumerate() {
+                let pos = UVec2::new(x as u32, y);
+
+                // SAFETY: found <= x < row.len() <= spare.len()
+                unsafe { spare.get_unchecked_mut(found) }.write((v, pos));
+
+                // always write, only advance on a match (no branch to mispredict)
+                found += match_fn(v, pos) as usize;
+            }
+
+            // SAFETY: the first `found` spare slots were initialised above
+            unsafe { out.set_len(out.len() + found) };
+        }
+
+        out
     }
 
     /// Run-length counting: coherent grids hit the hash map once per run instead of once per cell

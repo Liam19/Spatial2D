@@ -126,7 +126,7 @@ impl<T> GridMut for Grid<T> {
 
 impl<T: GridStr> GridDebug for Grid<T> {}
 
-impl<T> GridAlgorithm for Grid<T> {}
+impl<T> GridAlgo for Grid<T> {}
 
 impl<T, V> GridRebind<V> for Grid<T> {
     type Output = Grid<V>;
@@ -151,6 +151,8 @@ impl<T, V> GridRebind<V> for Grid<T> {
         todo!()
     }
 }
+
+impl<T> GridParallel for Grid<T> {}
 
 #[cfg(test)]
 mod tests {

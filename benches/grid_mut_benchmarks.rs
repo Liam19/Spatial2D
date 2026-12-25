@@ -66,7 +66,7 @@ fn bench_set(c: &mut Criterion) {
             b.iter(|| {
                 let g = black_box(&mut grid);
                 for &p in &positions {
-                    g.set(p.x ^ p.y, p);
+                    g.set(p, p.x ^ p.y);
                 }
             })
         });

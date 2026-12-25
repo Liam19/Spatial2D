@@ -1,8 +1,10 @@
+// cargo bench --bench grid_algo_benchmarks
+
 mod common;
 use common::*;
 
 fn bench_count_matches(c: &mut Criterion) {
-    let mut group = c.benchmark_group("GridAlgorithm/count_matches");
+    let mut group = c.benchmark_group("GridAlgo/count_matches");
 
     for_each_grid!(bool, Random, |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
@@ -13,12 +15,12 @@ fn bench_count_matches(c: &mut Criterion) {
     group.finish();
 }
 
-fn bench_count_matches_f(c: &mut Criterion) {
-    let mut group = c.benchmark_group("GridAlgorithm/count_matches_f");
+fn bench_extract_matches(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridAlgo/extract_matches");
 
     for_each_grid!(bool, Random, |name, dims, grid| {
         group.bench_function(BenchmarkId::new(name, &dims), |b| {
-            b.iter(|| black_box(&grid).count_matches_f(|v, _| *v))
+            b.iter(|| black_box(&grid).extract_matches(|v, _| *v))
         });
     });
 
@@ -33,6 +35,6 @@ criterion_group!(
         .measurement_time(Duration::from_secs(3));
     targets =
         bench_count_matches,
-        bench_count_matches_f,
 );
+
 criterion_main!(benches);

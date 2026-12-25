@@ -24,6 +24,7 @@ pub use hashbrown::{HashMap, HashSet};
 
 // pub(crate) use core::fmt;
 pub(crate) use itertools::Itertools;
+pub(crate) use rayon::prelude::*;
 pub(crate) use std::{
     fmt::{Debug, Display},
     hash::Hash,

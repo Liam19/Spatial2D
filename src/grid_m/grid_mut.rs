@@ -51,7 +51,7 @@ pub trait GridMut: Grid2D {
         tail.iter_mut().step_by(w as usize)
     }
 
-    fn set(&mut self, value: Self::Item, pos: UVec2) {
+    fn set(&mut self, pos: UVec2, value: Self::Item) {
         *self.get_mut(pos) = value;
     }
 

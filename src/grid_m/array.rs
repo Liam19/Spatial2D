@@ -52,7 +52,7 @@ impl<T: Copy, const W: usize, const H: usize> GridMut for ArrayGrid<T, W, H> {
     }
 }
 
-impl<T: Copy, const W: usize, const H: usize> GridAlgorithm for ArrayGrid<T, W, H> {}
+impl<T: Copy, const W: usize, const H: usize> GridAlgo for ArrayGrid<T, W, H> {}
 
 impl<T: Copy, V: Copy, const W: usize, const H: usize> GridRebind<V> for ArrayGrid<T, W, H> {
     type Output = ArrayGrid<V, W, H>;

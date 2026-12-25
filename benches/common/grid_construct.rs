@@ -38,9 +38,9 @@ macro_rules! for_each_grid {
         }
 
         run!("Grid", Dyn, SMALL);
-        run!("ArrayGrid", Static, SMALL);
+        run!("_ArrayGrid", Static, SMALL);
         run!("Grid", Dyn, MED);
-        run!("ArrayGrid", Static, MED);
+        run!("_ArrayGrid", Static, MED);
         run!("Grid", Dyn, LARGE);
     }};
 }
