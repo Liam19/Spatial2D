@@ -149,7 +149,29 @@ impl<T, V> GridRebind<V> for Grid<T> {
     where
         Self::Output: Grid2D<Item = V>,
     {
-        todo!()
+        Grid {
+            elements: self.elements.iter().map(f).collect_vec(),
+            size: self.size,
+        }
+    }
+
+    fn map_with_pos(&self, f: impl Fn(&Self::Item, UVec2) -> V) -> Self::Output {
+        let mut elements = Vec::with_capacity(self.elements.len());
+        // max(1): chunks_exact(0) panics
+        let w = self.size.x.max(1) as usize;
+
+        for (y, row) in self.elements.chunks_exact(w).enumerate() {
+            elements.extend(
+                row.iter()
+                    .enumerate()
+                    .map(|(x, v)| f(v, UVec2::new(x as u32, y as u32))),
+            );
+        }
+
+        Grid {
+            elements,
+            size: self.size,
+        }
     }
 }
 

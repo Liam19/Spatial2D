@@ -83,7 +83,17 @@ impl<T: Copy, V: Copy, const W: usize, const H: usize> GridRebind<V> for ArrayGr
     where
         Self::Output: Grid2D<Item = V>,
     {
-        todo!()
+        ArrayGrid {
+            elements: std::array::from_fn(|y| std::array::from_fn(|x| f(&self.elements[y][x]))),
+        }
+    }
+
+    fn map_with_pos(&self, f: impl Fn(&Self::Item, UVec2) -> V) -> Self::Output {
+        ArrayGrid {
+            elements: std::array::from_fn(|y| {
+                std::array::from_fn(|x| f(&self.elements[y][x], UVec2::new(x as u32, y as u32)))
+            }),
+        }
     }
 }
 
