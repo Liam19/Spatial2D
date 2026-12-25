@@ -9,7 +9,7 @@ mod vec2_traits;
 pub use dir::*;
 pub use grid_m::*;
 pub use line::*;
-pub use path::*;
+pub(crate) use path::*;
 pub use rect::*;
 pub use rect_scalar::*;
 pub use vec2_traits::*;
