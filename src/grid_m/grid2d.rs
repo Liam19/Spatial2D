@@ -197,39 +197,4 @@ pub trait Grid2D: Sized {
             .into_iter()
             .filter(move |d| self.offset(pos, d.to_vector()).is_some())
     }
-
-    fn max_value(&self) -> (&Self::Item, UVec2)
-    where
-        Self::Item: PartialOrd,
-    {
-        let (idx, v) = self
-            .iter()
-            .enumerate()
-            .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
-            .unwrap();
-        (v, self.idx_to_pos(idx))
-    }
-
-    fn min_value(&self) -> (&Self::Item, UVec2)
-    where
-        Self::Item: PartialOrd,
-    {
-        let (idx, v) = self
-            .iter()
-            .enumerate()
-            .min_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
-            .unwrap();
-        (v, self.idx_to_pos(idx))
-    }
-
-    /// TODO - return Self::Item ?
-    /// SLOWER
-    fn mean_value(&self) -> f64
-    where
-        Self::Item: Copy + Into<f64>,
-    {
-        let sum: f64 = self.iter().map(|&v| v.into()).sum();
-
-        sum / f64::from(self.element_count() as u32)
-    }
 }

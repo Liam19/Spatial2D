@@ -3,28 +3,18 @@
 mod common;
 use common::*;
 
-fn bench_count_matches(c: &mut Criterion) {
-    let mut group = c.benchmark_group("GridAlgo/count_matches");
+fn bench_bfs(c: &mut Criterion) {
+    let mut group = c.benchmark_group("GridAlgo/bfs");
 
-    for_each_grid!(bool, Random, |name, dims, grid| {
-        group.bench_function(BenchmarkId::new(name, &dims), |b| {
-            b.iter(|| black_box(&grid).count_matches(|v, _| *v))
-        });
-    });
+    //     for_each_grid!(bool, Random, |name, dims, grid| {
+    //         group.bench_function(BenchmarkId::new(name, &dims), |b| {
+    //             b.iter(|| black_box(&grid).count_matches(|v, _| *v))
+    //         });
+    //     });
+    //
+    //     group.finish();
 
-    group.finish();
-}
-
-fn bench_extract_matches(c: &mut Criterion) {
-    let mut group = c.benchmark_group("GridAlgo/extract_matches");
-
-    for_each_grid!(bool, Random, |name, dims, grid| {
-        group.bench_function(BenchmarkId::new(name, &dims), |b| {
-            b.iter(|| black_box(&grid).extract_matches(|v, _| *v))
-        });
-    });
-
-    group.finish();
+    todo!()
 }
 
 criterion_group!(
@@ -34,7 +24,7 @@ criterion_group!(
         .warm_up_time(Duration::from_secs(1))
         .measurement_time(Duration::from_secs(3));
     targets =
-        bench_count_matches,
+        bench_bfs,
 );
 
 criterion_main!(benches);
