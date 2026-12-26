@@ -27,13 +27,16 @@ name = "grid2d_benchmarks"
 harness = false
 
 [[bench]]
-name = "grid_mut_benchmarks"
-harness = false
-
-[[bench]]
 name = "grid_algo_benchmarks"
 harness = false
 
+[[bench]]
+name = "grid_analysis_benchmarks"
+harness = false
+
+[[bench]]
+name = "grid_mut_benchmarks"
+harness = false
 
 # TODO - create "libraries" workspace
 [lints.rust]

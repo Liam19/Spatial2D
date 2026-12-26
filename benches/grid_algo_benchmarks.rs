@@ -6,15 +6,15 @@ use common::*;
 fn bench_bfs(c: &mut Criterion) {
     let mut group = c.benchmark_group("GridAlgo/bfs");
 
-    //     for_each_grid!(bool, Random, |name, dims, grid| {
-    //         group.bench_function(BenchmarkId::new(name, &dims), |b| {
-    //             b.iter(|| black_box(&grid).count_matches(|v, _| *v))
-    //         });
-    //     });
-    //
-    //     group.finish();
+    for_each_grid!(bool, Random, |name, dims, grid| {
+        group.bench_function(BenchmarkId::new(name, &dims), |b| {
+            b.iter(|| black_box(&grid).count_matches(|v, _| *v))
+        });
+    });
 
-    todo!()
+    group.finish();
+
+    // todo!()
 }
 
 criterion_group!(
