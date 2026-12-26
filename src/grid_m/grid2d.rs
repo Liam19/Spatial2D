@@ -92,17 +92,32 @@ pub trait Grid2D: Sized {
         (0..self.size().x).map(move |x| self.col(x))
     }
 
-    fn iter_with_pos(&self) -> impl Iterator<Item = (&Self::Item, UVec2)> {
-        let w = self.size().x.max(1) as usize;
-        self.as_slice()
-            .chunks_exact(w)
-            .enumerate()
-            .flat_map(move |(y, row)| {
-                row.iter()
-                    .enumerate()
-                    .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
-            })
+    fn iter_with_pos(&self) -> PosIter<'_, Self::Item> {
+        PosIter::new(self.as_slice(), self.size().x)
+
+        //         let w = self.size().x.max(1) as usize;
+        //
+        //         self.as_slice()
+        //             .chunks_exact(w)
+        //             .enumerate()
+        //             .flat_map(move |(y, row)| {
+        //                 row.iter()
+        //                     .enumerate()
+        //                     .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
+        //             })
     }
+
+    // fn iter_with_pos(&self) -> impl Iterator<Item = (&Self::Item, UVec2)> {
+    //     let w = self.size().x.max(1) as usize;
+    //     self.as_slice()
+    //         .chunks_exact(w)
+    //         .enumerate()
+    //         .flat_map(move |(y, row)| {
+    //             row.iter()
+    //                 .enumerate()
+    //                 .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
+    //         })
+    // }
 
     fn offset(&self, pos: UVec2, offset: IVec2) -> Option<UVec2> {
         let p = UVec2::new(

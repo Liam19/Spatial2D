@@ -77,4 +77,34 @@ pub trait GridMut: Grid2D {
                     .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
             })
     }
+
+    /// In-place normalizing of each element
+    fn normalize(&mut self)
+    where
+        Self::Item: GridFloat,
+    {
+        let zero = <Self::Item as GridFloat>::ZERO;
+        let max = self
+            .as_slice()
+            .iter()
+            .fold(zero, |m, &v| if v > m { v } else { m });
+
+        // avoids 0/0 on an empty or all-zero grid
+        if max > zero {
+            for v in self.as_slice_mut() {
+                *v = *v / max;
+            }
+        }
+    }
+}
+
+pub trait GridFloat: Copy + PartialEq + PartialOrd + std::ops::Div<Output = Self> {
+    const ZERO: Self;
+}
+
+impl GridFloat for f32 {
+    const ZERO: Self = 0.0;
+}
+impl GridFloat for f64 {
+    const ZERO: Self = 0.0;
 }

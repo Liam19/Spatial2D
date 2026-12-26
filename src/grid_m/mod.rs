@@ -1,5 +1,6 @@
 mod array;
 mod dynamic;
+// mod extensions;
 mod grid2d;
 mod grid_algo;
 mod grid_analysis;
@@ -8,10 +9,14 @@ mod grid_mut;
 mod grid_parallel;
 mod grid_rebind;
 mod grid_unchecked;
+mod iter;
+mod scaling;
 mod selection;
 
 pub use array::*;
 pub use dynamic::*;
+pub use iter::*;
+// pub use extensions::*;
 pub use grid_algo::*;
 pub use grid_analysis::*;
 pub use grid_debug::*;
@@ -20,4 +25,5 @@ pub use grid_parallel::*;
 pub use grid_rebind::*;
 pub use grid_unchecked::*;
 pub use grid2d::*;
+pub use scaling::*;
 pub use selection::*;

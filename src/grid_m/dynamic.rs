@@ -71,39 +71,6 @@ impl<T> Grid<T> {
             size,
         }
     }
-
-    // TODO - change to return a "snapshot" grid
-    // pub fn from_selection<'a>(selection: GridSelection<T>) -> Grid<&'a T> {
-    //     todo!()
-    // }
-
-    // TODO - change to return a "snapshot" grid
-    // pub fn from_selection_owned(selection: GridSelection<T>) -> Grid<T>
-    // where
-    //     T: Clone,
-    // {
-    //     todo!()
-    // }
-
-    //     /// Half-open rect; None if empty or not fully inside. Row-wise memcpy for Copy types.
-    //     fn crop(&self, rect: Rect<u32>) -> Option<Self>
-    //     where
-    //         T: Clone,
-    //     {
-    //         let (tl, br, size) = (rect.top_left, rect.bottom_right, self.size());
-    //         if tl.x >= br.x || tl.y >= br.y || br.x > size.x || br.y > size.y {
-    //             return None;
-    //         }
-    //
-    //         let (w, cw) = (size.x as usize, (br.x - tl.x) as usize);
-    //         let mut out = Vec::with_capacity(cw * (br.y - tl.y) as usize);
-    //         for y in tl.y..br.y {
-    //             let start = y as usize * w + tl.x as usize;
-    //             out.extend_from_slice(&self.as_slice()[start..start + cw]);
-    //         }
-    //
-    //         Grid::from_vec(out, br - tl)
-    //     }
 }
 
 impl<T> Grid2D for Grid<T> {
