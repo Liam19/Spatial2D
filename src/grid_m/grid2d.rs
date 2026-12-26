@@ -88,36 +88,13 @@ pub trait Grid2D: Sized {
         tail.iter().step_by(w as usize)
     }
 
-    fn cols(&self) -> impl Iterator<Item = StepBy<std::slice::Iter<'_, Self::Item>>> {
-        (0..self.size().x).map(move |x| self.col(x))
+    fn cols(&self) -> Cols<'_, Self::Item> {
+        Cols::new(self.as_slice(), self.size().x)
     }
 
     fn iter_with_pos(&self) -> PosIter<'_, Self::Item> {
         PosIter::new(self.as_slice(), self.size().x)
-
-        //         let w = self.size().x.max(1) as usize;
-        //
-        //         self.as_slice()
-        //             .chunks_exact(w)
-        //             .enumerate()
-        //             .flat_map(move |(y, row)| {
-        //                 row.iter()
-        //                     .enumerate()
-        //                     .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
-        //             })
     }
-
-    // fn iter_with_pos(&self) -> impl Iterator<Item = (&Self::Item, UVec2)> {
-    //     let w = self.size().x.max(1) as usize;
-    //     self.as_slice()
-    //         .chunks_exact(w)
-    //         .enumerate()
-    //         .flat_map(move |(y, row)| {
-    //             row.iter()
-    //                 .enumerate()
-    //                 .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
-    //         })
-    // }
 
     fn offset(&self, pos: UVec2, offset: IVec2) -> Option<UVec2> {
         let p = UVec2::new(
@@ -128,88 +105,53 @@ pub trait Grid2D: Sized {
         self.is_in_bounds(p).then_some(p)
     }
 
-    fn offset_positions(&self, pos: UVec2, offsets: &[IVec2]) -> impl Iterator<Item = UVec2> {
-        offsets.iter().filter_map(move |&o| self.offset(pos, o))
+    fn offset_positions<'a>(&self, pos: UVec2, offsets: &'a [IVec2]) -> OffsetPositions<'a> {
+        OffsetPositions::new(pos, self.size(), offsets)
     }
 
-    fn offset_positions_wrapping(
+    fn offset_positions_wrapping<'a>(
         &self,
         pos: UVec2,
-        offsets: &[IVec2],
-    ) -> impl Iterator<Item = UVec2> {
-        let size = self.size().as_ivec2();
-        let pos = pos.as_ivec2();
-
-        offsets
-            .iter()
-            .map(move |&o| (pos + o).rem_euclid(size).as_uvec2())
+        offsets: &'a [IVec2],
+    ) -> WrappingPositions<'a> {
+        WrappingPositions::new(pos, self.size(), offsets)
     }
 
-    fn neighbours(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours(&self, pos: UVec2) -> OffsetPositions<'static> {
         self.offset_positions(pos, &Dir::ALL_VECTORS)
     }
 
-    fn neighbours_wrapping(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours_wrapping(&self, pos: UVec2) -> WrappingPositions<'static> {
         self.offset_positions_wrapping(pos, &Dir::ALL_VECTORS)
     }
 
-    /// Orthogonal offsets
-    fn neighbours_orth(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours_orth(&self, pos: UVec2) -> OffsetPositions<'static> {
         self.offset_positions(pos, &Dir::ALL_VECTORS_ORTH)
     }
 
     /// Orthogonal offsets
-    fn neighbours_orth_wrapping(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours_orth_wrapping(&self, pos: UVec2) -> WrappingPositions<'static> {
         self.offset_positions_wrapping(pos, &Dir::ALL_VECTORS_ORTH)
     }
 
-    /// Diagonal offsets
-    ///
-    /// Only returns positions that are in bounds
-    fn neighbours_diag(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours_diag(&self, pos: UVec2) -> OffsetPositions<'static> {
         self.offset_positions(pos, &Dir::ALL_VECTORS_DIAG)
     }
 
-    /// Diagonal offsets
-    fn neighbours_diag_wrapping(&self, pos: UVec2) -> impl Iterator<Item = UVec2> {
+    fn neighbours_diag_wrapping(&self, pos: UVec2) -> WrappingPositions<'static> {
         self.offset_positions_wrapping(pos, &Dir::ALL_VECTORS_DIAG)
     }
 
     /// <=
-    fn neighbours_radius(&self, pos: UVec2, radius: f32) -> impl Iterator<Item = UVec2> {
-        let r = radius as u32;
-        let r_sq = radius * radius;
-        let max = self.size() - UVec2::ONE;
-        let (x0, x1) = (pos.x.saturating_sub(r), (pos.x + r).min(max.x));
-        let (y0, y1) = (pos.y.saturating_sub(r), (pos.y + r).min(max.y));
-
-        (y0..=y1)
-            .flat_map(move |y| (x0..=x1).map(move |x| UVec2::new(x, y)))
-            .filter(move |&p| {
-                let (dx, dy) = (p.x.abs_diff(pos.x), p.y.abs_diff(pos.y));
-                p != pos && ((dx * dx + dy * dy) as f32) <= r_sq
-            })
+    fn neighbours_radius(&self, pos: UVec2, radius: f32) -> RadiusPositions {
+        RadiusPositions::new(pos, self.size(), radius)
     }
 
-    fn neighbours_radius_wrapping(&self, pos: UVec2, radius: f32) -> impl Iterator<Item = UVec2> {
-        let size = self.size().as_ivec2();
-        let pos = pos.as_ivec2();
-        let r = IVec2::splat(radius as i32);
-        let r_sq = radius * radius;
-
-        // Clamp the offsets so each axis spans at most one full width/height
-        let lo = -r.min((size - IVec2::ONE) / 2);
-        let hi = r.min(size / 2);
-
-        (lo.y..=hi.y)
-            .flat_map(move |y| (lo.x..=hi.x).map(move |x| IVec2::new(x, y)))
-            .filter(move |&o| o != IVec2::ZERO && o.as_vec2().length_squared() <= r_sq)
-            .map(move |o| (pos + o).rem_euclid(size).as_uvec2())
+    fn neighbours_radius_wrapping(&self, pos: UVec2, radius: f32) -> RadiusWrappingPositions {
+        RadiusWrappingPositions::new(pos, self.size(), radius)
     }
 
-    fn valid_dirs(&self, pos: UVec2) -> impl Iterator<Item = Dir> {
-        Dir::ALL
-            .into_iter()
-            .filter(move |d| self.offset(pos, d.to_vector()).is_some())
+    fn valid_dirs(&self, pos: UVec2) -> ValidDirs {
+        ValidDirs::new(pos, self.size())
     }
 }

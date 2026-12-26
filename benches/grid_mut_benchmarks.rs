@@ -184,9 +184,9 @@ fn bench_col_mut(c: &mut Criterion) {
 criterion_group!(
     name = benches;
     config = Criterion::default()
-        .sample_size(32)
-        .warm_up_time(Duration::from_secs(1))
-        .measurement_time(Duration::from_secs(3));
+        .sample_size(SAMPLE_SIZE)
+        .warm_up_time(Duration::from_secs(WARM_UP_TIME))
+        .measurement_time(Duration::from_secs(MEASUREMENT_TIME));
     targets =
         bench_as_slice_mut,
         bench_try_get_mut,

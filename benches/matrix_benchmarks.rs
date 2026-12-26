@@ -869,9 +869,9 @@
 // criterion_group!(
 //     name = benches;
 //     config = Criterion::default()
-//         .sample_size(30)
-//         .warm_up_time(Duration::from_millis(500))
-//         .measurement_time(Duration::from_secs(2));
+// .sample_size(SAMPLE_SIZE)
+// .warm_up_time(Duration::from_secs(WARM_UP_TIME))
+// .measurement_time(Duration::from_secs(MEASUREMENT_TIME));
 //     targets =
 //         // Grid2D: required
 //         bench_size,

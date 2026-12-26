@@ -12,6 +12,12 @@ pub use std::time::Duration;
 
 pub type Group<'a> = BenchmarkGroup<'a, WallTime>;
 
+pub const SAMPLE_SIZE: usize = 100;
+/// Seconds
+pub const WARM_UP_TIME: u64 = 3;
+/// Seconds
+pub const MEASUREMENT_TIME: u64 = 6;
+
 /// Grid sides. `ArrayGrid` needs these at compile time, so they are `usize` consts.
 pub const SMALL: usize = 32;
 pub const MED: usize = 128;

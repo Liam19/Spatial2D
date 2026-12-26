@@ -66,16 +66,9 @@ pub trait GridMut: Grid2D {
         self.as_slice_mut().iter_mut()
     }
 
-    fn iter_with_pos_mut(&mut self) -> impl Iterator<Item = (&mut Self::Item, UVec2)> {
-        let w = self.size().x.max(1) as usize;
-        self.as_slice_mut()
-            .chunks_exact_mut(w)
-            .enumerate()
-            .flat_map(move |(y, row)| {
-                row.iter_mut()
-                    .enumerate()
-                    .map(move |(x, v)| (v, UVec2::new(x as u32, y as u32)))
-            })
+    fn iter_with_pos_mut(&mut self) -> PosIterMut<'_, Self::Item> {
+        let width = self.size().x;
+        PosIterMut::new(self.as_slice_mut(), width)
     }
 
     /// In-place normalizing of each element
